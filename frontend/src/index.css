@@ -23,21 +23,20 @@
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: #ffffff;
-    --surface: #f6f7f8;
-    --surface-2: #eceef0;
-    --border: #d3d6da;
-    --border-strong: #878a8c;
-    --text: #1a1a1b;
-    --muted: #6b6f73;
-    --correct: #6aaa64;
-    --present: #c9b458;
-    --absent: #787c7e;
-    --key: #d3d6da;
-  }
+/* Dark is the default; the toggle in the header sets data-theme="light" on <html>. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f6f7f8;
+  --surface-2: #eceef0;
+  --border: #d3d6da;
+  --border-strong: #878a8c;
+  --text: #1a1a1b;
+  --muted: #6b6f73;
+  --correct: #6aaa64;
+  --present: #c9b458;
+  --absent: #787c7e;
+  --key: #d3d6da;
 }
 
 *,

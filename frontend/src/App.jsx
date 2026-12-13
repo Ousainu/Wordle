@@ -4,6 +4,7 @@ import Board from './components/Board'
 import Keyboard from './components/Keyboard'
 import NewGame from './components/NewGame'
 import GameList from './components/GameList'
+import ThemeToggle from './components/ThemeToggle'
 import './App.css'
 
 const CURRENT_GAME_KEY = 'wordle.currentGameId'
@@ -195,11 +196,14 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <h1>Wordle</h1>
-        {game && (
-          <span className="game-info">
-            {game.word_length} letters · {game.max_guesses} tries
-          </span>
-        )}
+        <div className="topbar-right">
+          {game && (
+            <span className="game-info">
+              {game.word_length} letters · {game.max_guesses} tries
+            </span>
+          )}
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className="toast-area" aria-live="polite">
