@@ -1,34 +1,278 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from './api'
+import Board from './components/Board'
+import Keyboard from './components/Keyboard'
+import NewGame from './components/NewGame'
+import GameList from './components/GameList'
 import './App.css'
 
-const API_URL = 'http://localhost:8000'
+const CURRENT_GAME_KEY = 'wordle.currentGameId'
 
-function App() {
-  const [message, setMessage] = useState('')
+const WIN_WORDS = ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Nice!', 'Phew!']
+
+function winMessage(guessCount, maxGuesses) {
+  // Last-turn wins are always "Phew!"; earlier ones step through the list.
+  if (guessCount === maxGuesses) return WIN_WORDS.at(-1)
+  return WIN_WORDS[Math.min(guessCount - 1, WIN_WORDS.length - 2)]
+}
+
+export default function App() {
+  const [game, setGame] = useState(null)
+  const [games, setGames] = useState([])
+  const [guess, setGuess] = useState('')
+  const [length, setLength] = useState(5)
+  const [toast, setToast] = useState(null)
+  const [shake, setShake] = useState(false)
+  const [revealRow, setRevealRow] = useState(-1)
+  const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const toastTimer = useRef()
 
+  // Key presses can arrive faster than React re-renders, so input handling reads
+  // these refs (always current) instead of possibly stale state from a closure.
+  const gameRef = useRef(null)
+  const guessRef = useRef('')
+  const busyRef = useRef(false)
+  const showGame = useCallback((g) => {
+    gameRef.current = g
+    setGame(g)
+  }, [])
+  const updateGuess = useCallback((g) => {
+    guessRef.current = g
+    setGuess(g)
+  }, [])
+  const updateBusy = (b) => {
+    busyRef.current = b
+    setBusy(b)
+  }
+
+  const showToast = useCallback((text, ms = 1800) => {
+    clearTimeout(toastTimer.current)
+    setToast(text)
+    if (ms) toastTimer.current = setTimeout(() => setToast(null), ms)
+  }, [])
+
+  const refreshGames = useCallback(async () => {
+    try {
+      setGames(await api.listGames())
+    } catch {
+      /* the list is a convenience; the board still works without it */
+    }
+  }, [])
+
+  const openGame = useCallback(
+    (g) => {
+      showGame(g)
+      updateGuess('')
+      setRevealRow(-1)
+      setLength(g.word_length)
+      localStorage.setItem(CURRENT_GAME_KEY, g.id)
+      // Drop focus from whatever button opened the game, so Enter submits guesses
+      // instead of pressing "New game" again.
+      document.activeElement?.blur()
+      window.scrollTo({ top: 0, behavior: 'smooth' }) // on phones the picker sits below the board
+    },
+    [showGame, updateGuess],
+  )
+
+  // Resume the last game this browser played, or the most recent unfinished one.
   useEffect(() => {
-    fetch(`${API_URL}/`)
-      .then((response) => response.json())
-      .then((data) => {
-        setMessage(data.message)
-        setLoading(false)
-      })
-      .catch((error) => {
-        console.error('Error fetching from API:', error)
-        setMessage('Failed to connect to API')
-        setLoading(false)
-      })
+    let cancelled = false
+    ;(async () => {
+      try {
+        const list = await api.listGames()
+        if (cancelled) return
+        setGames(list)
+        const saved = localStorage.getItem(CURRENT_GAME_KEY)
+        const id = list.some((g) => g.id === saved)
+          ? saved
+          : list.find((g) => g.status === 'in_progress')?.id
+        if (id) {
+          const g = await api.getGame(id)
+          if (!cancelled) openGame(g)
+        }
+      } catch (err) {
+        if (!cancelled) showToast(err.message, 0)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [openGame, showToast])
+
+  const startGame = async (n) => {
+    updateBusy(true)
+    try {
+      openGame(await api.createGame(n))
+      setToast(null)
+      refreshGames()
+    } catch (err) {
+      showToast(err.message, 3000)
+    } finally {
+      updateBusy(false)
+    }
+  }
+
+  const selectGame = async (id) => {
+    if (id === game?.id) return
+    try {
+      openGame(await api.getGame(id))
+      setToast(null)
+    } catch (err) {
+      showToast(err.message, 3000)
+      refreshGames()
+    }
+  }
+
+  const rejectGuess = (text) => {
+    setShake(true)
+    setTimeout(() => setShake(false), 500)
+    showToast(text)
+  }
+
+  const submitGuess = async () => {
+    const game = gameRef.current
+    const word = guessRef.current
+    if (word.length < game.word_length) return rejectGuess('Not enough letters')
+    updateBusy(true)
+    try {
+      const updated = await api.submitGuess(game.id, word)
+      showGame(updated)
+      updateGuess('')
+      setRevealRow(updated.guesses.length - 1)
+      const revealMs = game.word_length * 120 + 500
+      if (updated.status === 'won') {
+        setTimeout(() => showToast(winMessage(updated.guesses.length, updated.max_guesses)), revealMs)
+      } else if (updated.status === 'lost') {
+        setTimeout(() => showToast(updated.answer.toUpperCase(), 3000), revealMs)
+      }
+      refreshGames()
+    } catch (err) {
+      if (err.status === 422) rejectGuess(err.message)
+      else if (err.code === 'game_over') openGame(await api.getGame(game.id))
+      else showToast(err.message, 3000)
+    } finally {
+      updateBusy(false)
+    }
+  }
+
+  const playing = game?.status === 'in_progress'
+
+  const handleKey = (key) => {
+    const game = gameRef.current
+    const current = guessRef.current
+    // While a guess is in flight its row is still on screen, so hold all input.
+    if (game?.status !== 'in_progress' || busyRef.current) return
+    if (key === 'enter') submitGuess()
+    else if (key === 'backspace') updateGuess(current.slice(0, -1))
+    else if (/^[a-z]$/.test(key) && current.length < game.word_length) updateGuess(current + key)
+  }
+
+  // Physical keyboard. A ref keeps one listener bound while always calling the latest handler.
+  const handleKeyRef = useRef(handleKey)
+  useEffect(() => {
+    handleKeyRef.current = handleKey
+  })
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const tag = e.target.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (tag === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return // let the button act
+      const key = e.key.toLowerCase()
+      if (key === 'enter' || key === 'backspace' || /^[a-z]$/.test(key)) {
+        e.preventDefault()
+        handleKeyRef.current(key)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   return (
-    <>
-      <h1>Wordle</h1>
-      <div className="card">
-        <p>API Response: {loading ? 'Loading...' : message}</p>
+    <div className="app">
+      <header className="topbar">
+        <h1>Wordle</h1>
+        {game && (
+          <span className="game-info">
+            {game.word_length} letters · {game.max_guesses} tries
+          </span>
+        )}
+      </header>
+
+      <div className="toast-area" aria-live="polite">
+        {toast && <div className="toast">{toast}</div>}
       </div>
-    </>
+
+      <div className="layout">
+        <main className="play">
+          {loading ? (
+            <p className="muted">Loading…</p>
+          ) : game ? (
+            <>
+              <Board game={game} currentGuess={guess} shake={shake} revealRow={revealRow} />
+              {!playing && (
+                <div className={`result ${game.status}`} role="status">
+                  {game.status === 'won' ? (
+                    <p>
+                      Solved in <strong>{game.guesses.length}</strong> of {game.max_guesses}{' '}
+                      guesses.
+                    </p>
+                  ) : (
+                    <p>
+                      Out of guesses. The word was{' '}
+                      <strong className="answer">{game.answer}</strong>.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => startGame(game.word_length)}
+                    disabled={busy}
+                  >
+                    Play again ({game.word_length} letters)
+                  </button>
+                </div>
+              )}
+              <Keyboard guesses={game.guesses} onKey={handleKey} disabled={!playing || busy} />
+            </>
+          ) : (
+            <div className="welcome">
+              <h2>Guess the hidden word</h2>
+              <p className="muted">
+                Pick 5 to 8 letters. You get one more try than there are letters.{' '}
+                <span className="legend">
+                  <span className="dot correct" /> right spot
+                  <span className="dot present" /> wrong spot
+                  <span className="dot absent" /> not in word
+                </span>
+              </p>
+              <NewGame length={length} onLengthChange={setLength} onStart={startGame} busy={busy} />
+            </div>
+          )}
+        </main>
+
+        <aside className="sidebar">
+          {game && (
+            <section>
+              <h2>New game</h2>
+              <NewGame
+                compact
+                length={length}
+                onLengthChange={setLength}
+                onStart={startGame}
+                busy={busy}
+              />
+            </section>
+          )}
+          <section>
+            <h2>Your games</h2>
+            <GameList games={games} currentId={game?.id} onSelect={selectGame} />
+          </section>
+        </aside>
+      </div>
+    </div>
   )
 }
-
-export default App
