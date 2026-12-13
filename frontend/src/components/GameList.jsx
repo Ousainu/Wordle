@@ -24,9 +24,12 @@ export default function GameList({ games, currentId, onSelect }) {
           >
             <span className={`badge ${g.status}`}>{STATUS_TEXT[g.status]}</span>
             <span className="game-meta">
-              <strong>{g.word_length} letters</strong>
+              <strong>
+                {g.pack.name} · {g.word_length} letters
+              </strong>
               <span className="muted">
-                {g.guess_count}/{g.max_guesses} guesses · {timeAgo(g.updated_at)}
+                {g.guess_count}/{g.max_guesses} guesses
+                {g.hints_used > 0 && ` · 💡${g.hints_used}`} · {timeAgo(g.updated_at)}
               </span>
             </span>
             {g.answer && <span className="game-answer">{g.answer}</span>}

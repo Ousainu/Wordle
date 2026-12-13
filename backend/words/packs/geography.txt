@@ -1,0 +1,60 @@
+delta: Fan-shaped landform at a river's mouth
+fjord: Narrow sea inlet between steep cliffs, common in Norway
+ocean: Vast body of salt water covering most of Earth
+atoll: Ring-shaped coral reef surrounding a lagoon
+butte: Isolated flat-topped hill with steep sides
+oasis: Fertile spot in a desert with water
+inlet: Small arm of the sea reaching inland
+marsh: Low wetland with grasses and reeds
+basin: Bowl-shaped land drained by a river and its tributaries
+egypt: Country home to the Great Pyramid of Giza
+india: World's most populous country
+japan: Island nation whose capital is Tokyo
+kenya: East African country whose capital is Nairobi
+nepal: Himalayan country on the south side of Mount Everest
+chile: Long, narrow country along South America's Pacific coast
+ghana: West African country whose capital is Accra
+canyon: Deep gorge carved by a river
+island: Land surrounded by water
+tundra: Treeless Arctic plain with frozen subsoil
+steppe: Vast grassland plain of Eurasia
+lagoon: Shallow water cut off from the sea by a reef or sandbar
+valley: Low area between hills or mountains
+strait: Narrow passage of water linking two seas
+summit: Highest point of a mountain
+desert: Region receiving very little rainfall
+canada: Country with the longest coastline in the world
+mexico: Country whose capital was built on the Aztec city of Tenochtitlan
+norway: Scandinavian country famous for its fjords
+brazil: Largest country in South America
+greece: Birthplace of democracy and the ancient Olympic Games
+sweden: Nordic country whose capital is Stockholm
+glacier: Slow-moving river of ice
+plateau: Flat, elevated landform
+equator: Imaginary line dividing Earth into two hemispheres
+volcano: Mountain that can erupt lava
+monsoon: Seasonal wind bringing heavy rains to South Asia
+estuary: Where a river meets the sea's tide
+isthmus: Narrow strip of land connecting two larger areas
+prairie: Large open grassland of North America
+savanna: Tropical grassland with scattered trees
+iceland: Nordic island nation of volcanoes and geysers
+morocco: North African country whose capital is Rabat
+vietnam: Southeast Asian country whose capital is Hanoi
+jamaica: Caribbean island known as the birthplace of reggae
+finland: Nordic country called the land of a thousand lakes
+germany: European country whose capital is Berlin
+mountain: Large natural elevation of Earth's surface
+latitude: Distance north or south of the equator
+meridian: Line of longitude running from pole to pole
+altitude: Height above sea level
+mangrove: Tree that grows in coastal saltwater swamps
+mainland: Main landmass of a country, excluding its islands
+headland: Point of land jutting out into the sea
+portugal: Iberian country whose capital is Lisbon
+colombia: South American country whose capital is Bogota
+thailand: Southeast Asian kingdom whose capital is Bangkok
+ethiopia: East African country whose capital is Addis Ababa
+mongolia: Landlocked country between Russia and China
+tanzania: Country home to Mount Kilimanjaro
+malaysia: Country whose capital is Kuala Lumpur

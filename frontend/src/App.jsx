@@ -5,9 +5,21 @@ import Keyboard from './components/Keyboard'
 import NewGame from './components/NewGame'
 import GameList from './components/GameList'
 import ThemeToggle from './components/ThemeToggle'
+import HintPanel from './components/HintPanel'
+import { FALLBACK_PACKS, PACK_ICONS } from './packMeta'
 import './App.css'
 
 const CURRENT_GAME_KEY = 'wordle.currentGameId'
+const SETTINGS_KEY = 'wordle.newGameSettings'
+const DEFAULT_SETTINGS = { pack: 'classic', length: 5, hints: false }
+
+function loadSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY)) }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
 
 const WIN_WORDS = ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Nice!', 'Phew!']
 
@@ -21,7 +33,9 @@ export default function App() {
   const [game, setGame] = useState(null)
   const [games, setGames] = useState([])
   const [guess, setGuess] = useState('')
-  const [length, setLength] = useState(5)
+  const [packs, setPacks] = useState(FALLBACK_PACKS)
+  // Choices for the next game; remembered between visits.
+  const [settings, setSettings] = useState(loadSettings)
   const [toast, setToast] = useState(null)
   const [shake, setShake] = useState(false)
   const [revealRow, setRevealRow] = useState(-1)
@@ -66,7 +80,6 @@ export default function App() {
       showGame(g)
       updateGuess('')
       setRevealRow(-1)
-      setLength(g.word_length)
       localStorage.setItem(CURRENT_GAME_KEY, g.id)
       // Drop focus from whatever button opened the game, so Enter submits guesses
       // instead of pressing "New game" again.
@@ -75,6 +88,19 @@ export default function App() {
     },
     [showGame, updateGuess],
   )
+
+  const changeSettings = (changes) =>
+    setSettings((prev) => {
+      const next = { ...prev, ...changes }
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+      return next
+    })
+
+  useEffect(() => {
+    api.listPacks().then(setPacks, () => {
+      /* keep the classic-only fallback */
+    })
+  }, [])
 
   // Resume the last game this browser played, or the most recent unfinished one.
   useEffect(() => {
@@ -103,10 +129,10 @@ export default function App() {
     }
   }, [openGame, showToast])
 
-  const startGame = async (n) => {
+  const startGame = async (opts) => {
     updateBusy(true)
     try {
-      openGame(await api.createGame(n))
+      openGame(await api.createGame(opts))
       setToast(null)
       refreshGames()
     } catch (err) {
@@ -124,6 +150,19 @@ export default function App() {
     } catch (err) {
       showToast(err.message, 3000)
       refreshGames()
+    }
+  }
+
+  const revealHint = async (type) => {
+    const current = gameRef.current
+    updateBusy(true)
+    try {
+      showGame(await api.revealHint(current.id, type))
+      refreshGames()
+    } catch (err) {
+      showToast(err.message, 3000)
+    } finally {
+      updateBusy(false)
     }
   }
 
@@ -199,6 +238,7 @@ export default function App() {
         <div className="topbar-right">
           {game && (
             <span className="game-info">
+              <span aria-hidden="true">{PACK_ICONS[game.pack.id]}</span> {game.pack.name} ·{' '}
               {game.word_length} letters · {game.max_guesses} tries
             </span>
           )}
@@ -216,6 +256,7 @@ export default function App() {
             <p className="muted">Loading…</p>
           ) : game ? (
             <>
+              <HintPanel game={game} onReveal={revealHint} busy={busy} />
               <Board game={game} currentGuess={guess} shake={shake} revealRow={revealRow} />
               {!playing && (
                 <div className={`result ${game.status}`} role="status">
@@ -230,13 +271,20 @@ export default function App() {
                       <strong className="answer">{game.answer}</strong>.
                     </p>
                   )}
+                  {game.clue && <p className="result-clue muted">{game.clue}</p>}
                   <button
                     type="button"
                     className="primary"
-                    onClick={() => startGame(game.word_length)}
+                    onClick={() =>
+                      startGame({
+                        pack: game.pack.id,
+                        length: game.word_length,
+                        hints: game.hints_enabled,
+                      })
+                    }
                     disabled={busy}
                   >
-                    Play again ({game.word_length} letters)
+                    Play again ({game.pack.name}, {game.word_length} letters)
                   </button>
                 </div>
               )}
@@ -246,14 +294,20 @@ export default function App() {
             <div className="welcome">
               <h2>Guess the hidden word</h2>
               <p className="muted">
-                Pick 5 to 8 letters. You get one more try than there are letters.{' '}
+                Pick a topic and 5 to 8 letters. You get one more try than there are letters.{' '}
                 <span className="legend">
                   <span className="dot correct" /> right spot
                   <span className="dot present" /> wrong spot
                   <span className="dot absent" /> not in word
                 </span>
               </p>
-              <NewGame length={length} onLengthChange={setLength} onStart={startGame} busy={busy} />
+              <NewGame
+                packs={packs}
+                settings={settings}
+                onChange={changeSettings}
+                onStart={startGame}
+                busy={busy}
+              />
             </div>
           )}
         </main>
@@ -264,8 +318,9 @@ export default function App() {
               <h2>New game</h2>
               <NewGame
                 compact
-                length={length}
-                onLengthChange={setLength}
+                packs={packs}
+                settings={settings}
+                onChange={changeSettings}
                 onStart={startGame}
                 busy={busy}
               />

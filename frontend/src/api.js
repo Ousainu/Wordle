@@ -35,8 +35,14 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  createGame: (wordLength) =>
-    request('/games', { method: 'POST', body: JSON.stringify({ word_length: wordLength }) }),
+  listPacks: () => request('/packs'),
+  createGame: ({ length, pack, hints }) =>
+    request('/games', {
+      method: 'POST',
+      body: JSON.stringify({ word_length: length, pack, hints_enabled: hints }),
+    }),
+  revealHint: (id, type) =>
+    request(`/games/${id}/hints`, { method: 'POST', body: JSON.stringify({ type }) }),
   getGame: (id) => request(`/games/${id}`),
   listGames: (limit = 20) => request(`/games?limit=${limit}`),
   submitGuess: (id, guess) =>

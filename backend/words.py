@@ -25,8 +25,11 @@ def _load(filename: str) -> frozenset[str]:
 
 @lru_cache(maxsize=None)
 def valid_words(length: int) -> frozenset[str]:
-    # Answers are always accepted as guesses, even if the dictionary missed one.
-    return _load(f"valid_{length}.txt") | answer_words(length)
+    # Every possible answer is accepted as a guess, including themed-pack words
+    # the dictionary lacks (country names, newer words like "selfie").
+    from packs import themed_word_set  # local import: packs imports this module
+
+    return _load(f"valid_{length}.txt") | answer_words(length) | themed_word_set(length)
 
 
 @lru_cache(maxsize=None)
